@@ -39,6 +39,10 @@
     {
       "source": "/api/cliente",
       "destination": "https://sistema-cardapio-theta.vercel.app/api/cliente"
+    },
+    {
+      "source": "/api/contato",
+      "destination": "https://sistema-cardapio-theta.vercel.app/api/contato-site"
     }
   ]
 }

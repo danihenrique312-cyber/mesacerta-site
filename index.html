@@ -164,6 +164,21 @@ details p{padding:0 0 24px;color:var(--cinza);font-size:16px;max-width:640px}
 .cta h2{font-size:clamp(40px,7vw,80px);font-weight:800;color:var(--verde)}
 .cta p{font-size:20px;color:var(--cinza);margin:18px auto 34px;max-width:520px}
 .cta .nota{font-size:13px;margin-top:18px;color:var(--cinza)}
+.pedir-contato{max-width:560px;margin:56px auto 0;text-align:left;background:var(--papel);border:1px solid var(--linha);border-radius:20px;padding:28px}
+.pedir-contato h3{font-size:22px;color:var(--verde);margin-bottom:18px;text-align:center}
+.pedir-contato .campos{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pedir-contato label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--carvao)}
+.pedir-contato .largo{grid-column:1/-1}
+.pedir-contato input,.pedir-contato select{font:inherit;font-weight:400;font-size:16px;padding:11px 13px;border:1px solid var(--linha);border-radius:12px;background:#fff;color:var(--carvao);width:100%}
+.pedir-contato input:focus,.pedir-contato select:focus{outline:2px solid var(--mostarda);outline-offset:1px;border-color:var(--mostarda)}
+.pedir-contato button{display:block;width:100%;margin-top:20px;cursor:pointer;font:inherit;font-weight:600;font-size:16px}
+.pedir-contato button:disabled{opacity:.6;cursor:wait}
+.pedir-contato p{max-width:none;margin:14px 0 0;text-align:center}
+.pedir-contato .aviso{font-size:15px;min-height:1.2em;color:var(--verde);font-weight:600}
+.pedir-contato .aviso.erro{color:#a3341f}
+.pedir-contato .nota a{color:var(--verde);text-decoration:underline}
+.escondido{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
+@media (max-width:560px){.pedir-contato{padding:22px}.pedir-contato .campos{grid-template-columns:1fr}}
 
 footer{background:var(--papel);border-top:1px solid var(--linha);padding:28px 0;font-size:12.5px;color:var(--cinza)}
 footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
@@ -421,6 +436,28 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
     <p class="aparece">Manda uma mensagem. A gente agenda a visita e deixa tudo funcionando.</p>
     <a href="#" class="pill pill-lg pill-dourado aparece" data-wpp>Falar no WhatsApp</a>
     <p class="nota">30 dias grátis. Sem cartão, sem contrato.</p>
+
+    <form class="pedir-contato aparece" id="pedir-contato" novalidate>
+      <h3>Prefere que a gente te chame?</h3>
+      <div class="campos">
+        <label>Seu nome<input name="nome" autocomplete="name" maxlength="60" required></label>
+        <label>Restaurante<input name="restaurante" autocomplete="organization" maxlength="80" required></label>
+        <label>Cidade<input name="cidade" autocomplete="address-level2" maxlength="60"></label>
+        <label>WhatsApp com DDD<input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="(44) 99999-9999" required></label>
+        <label class="largo">Melhor horário pra gente te chamar
+          <select name="horario">
+            <option value="agora">Assim que der</option>
+            <option value="manha">De manhã</option>
+            <option value="tarde">À tarde</option>
+            <option value="noite">À noite</option>
+          </select>
+        </label>
+      </div>
+      <label class="escondido" aria-hidden="true">Site da empresa<input name="empresa_site" tabindex="-1" autocomplete="off"></label>
+      <button type="submit" class="pill pill-lg pill-contorno">Quero que me chamem</button>
+      <p class="aviso" role="status" aria-live="polite"></p>
+      <p class="nota">Seus dados servem só pra gente falar com você sobre a MesaCerta. <a href="/privacidade">Privacidade</a></p>
+    </form>
   </div>
 </section>
 
@@ -438,6 +475,40 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
 <script>
 const WPP = "https://wa.me/5544997365491?text=" + encodeURIComponent("Olá! Vi o site da MesaCerta e quero saber mais sobre o sistema para o meu restaurante.");
 document.querySelectorAll("[data-wpp]").forEach(a => { a.href = WPP; a.target = "_blank"; a.rel = "noopener"; });
+
+// Formulário "Prefere que a gente te chame?": vai pra agenda do Danilo (/api/contato).
+const formContato = document.getElementById("pedir-contato");
+if (formContato) {
+  const abertoEm = Date.now();
+  const aviso = formContato.querySelector(".aviso");
+  const botao = formContato.querySelector("button");
+  const falhar = (msg) => { aviso.textContent = msg; aviso.classList.add("erro"); };
+  formContato.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const dados = Object.fromEntries(new FormData(formContato));
+    aviso.classList.remove("erro");
+    if (String(dados.nome || "").trim().length < 2) return falhar("Coloca o seu nome.");
+    if (String(dados.restaurante || "").trim().length < 2) return falhar("Coloca o nome do restaurante.");
+    if (String(dados.whatsapp || "").replace(/\D/g, "").length < 10) return falhar("Confere o WhatsApp, com DDD.");
+    botao.disabled = true;
+    aviso.textContent = "Enviando...";
+    try {
+      const r = await fetch("/api/contato", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...dados, t: Date.now() - abertoEm }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.erro || "Não deu pra enviar agora. Chama a gente no WhatsApp.");
+      formContato.reset();
+      aviso.textContent = "Recebido! A gente te chama no WhatsApp.";
+    } catch (erro) {
+      falhar(erro.message || "Não deu pra enviar agora. Chama a gente no WhatsApp.");
+    } finally {
+      botao.disabled = false;
+    }
+  });
+}
 
 // Entradas suaves
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .15 });
